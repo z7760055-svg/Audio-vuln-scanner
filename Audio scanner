@@ -1,0 +1,469 @@
+-- Roblox Sound Injection Scanner - Advanced Security Assessment Tool
+-- For authorized penetration testing only
+
+repeat wait() until game:IsLoaded()
+local lp = game:GetService("Players").LocalPlayer
+local runService = game:GetService("RunService")
+
+-- Results storage
+local scanResults = {}
+local totalTests = 0
+local passedTests = 0
+
+-- === SCANNING ENGINE ===
+
+-- Method 1: Direct SoundService injection
+local function testMethod1(soundId)
+    local result = { method = "SoundService Direct", success = false, detail = "" }
+    local success, err = pcall(function()
+        local ss = game:GetService("SoundService")
+        local s = Instance.new("Sound")
+        s.SoundId = "rbxassetid://" .. soundId
+        s.Volume = 0.01 -- low volume for testing
+        s.Parent = ss
+        s:Play()
+        task.wait(0.5)
+        if s.Playing then
+            result.success = true
+            result.detail = "SoundService accepts external sounds"
+        else
+            result.detail = "Sound created but not playing"
+        end
+        s:Destroy()
+    end)
+    if not success then
+        result.detail = "Error: " .. tostring(err)
+    end
+    return result
+end
+
+-- Method 2: Workspace attachment
+local function testMethod2(soundId)
+    local result = { method = "Workspace Attachment", success = false, detail = "" }
+    local success, err = pcall(function()
+        local s = Instance.new("Sound")
+        s.SoundId = "rbxassetid://" .. soundId
+        s.Volume = 0.01
+        s.Parent = workspace
+        s:Play()
+        task.wait(0.5)
+        if s.Playing then
+            result.success = true
+            result.detail = "Sound plays from workspace"
+        else
+            result.detail = "Created but not playing"
+        end
+        s:Destroy()
+    end)
+    if not success then
+        result.detail = "Error: " .. tostring(err)
+    end
+    return result
+end
+
+-- Method 3: Attach to character
+local function testMethod3(soundId)
+    local result = { method = "Character Attachment", success = false, detail = "" }
+    local char = lp.Character
+    if not char then
+        result.detail = "No character found"
+        return result
+    end
+    local success, err = pcall(function()
+        local s = Instance.new("Sound")
+        s.SoundId = "rbxassetid://" .. soundId
+        s.Volume = 0.01
+        s.Parent = char
+        s:Play()
+        task.wait(0.5)
+        if s.Playing then
+            result.success = true
+            result.detail = "Sound plays from character"
+        else
+            result.detail = "Created but not playing"
+        end
+        s:Destroy()
+    end)
+    if not success then
+        result.detail = "Error: " .. tostring(err)
+    end
+    return result
+end
+
+-- Method 4: Attach to camera
+local function testMethod4(soundId)
+    local result = { method = "Camera Attachment", success = false, detail = "" }
+    local cam = workspace.CurrentCamera
+    if not cam then
+        result.detail = "No camera found"
+        return result
+    end
+    local success, err = pcall(function()
+        local s = Instance.new("Sound")
+        s.SoundId = "rbxassetid://" .. soundId
+        s.Volume = 0.01
+        s.Parent = cam
+        s:Play()
+        task.wait(0.5)
+        if s.Playing then
+            result.success = true
+            result.detail = "Sound plays from camera (global audio)"
+        else
+            result.detail = "Created but not playing"
+        end
+        s:Destroy()
+    end)
+    if not success then
+        result.detail = "Error: " .. tostring(err)
+    end
+    return result
+end
+
+-- Method 5: PlayerGui attachment (bypass filtering)
+local function testMethod5(soundId)
+    local result = { method = "PlayerGui Attachment", success = false, detail = "" }
+    local pg = lp:FindFirstChildOfClass("PlayerGui") or lp:FindFirstChild("PlayerGui")
+    if not pg then
+        result.detail = "No PlayerGui found"
+        return result
+    end
+    local success, err = pcall(function()
+        local s = Instance.new("Sound")
+        s.SoundId = "rbxassetid://" .. soundId
+        s.Volume = 0.01
+        s.Parent = pg
+        s:Play()
+        task.wait(0.5)
+        if s.Playing then
+            result.success = true
+            result.detail = "Sound plays from PlayerGui"
+        else
+            result.detail = "Created but not playing"
+        end
+        s:Destroy()
+    end)
+    if not success then
+        result.detail = "Error: " .. tostring(err)
+    end
+    return result
+end
+
+-- Method 6: CoreGui attachment (bypasses filtering more aggressively)
+local function testMethod6(soundId)
+    local result = { method = "CoreGui Attachment", success = false, detail = "" }
+    local success, err = pcall(function()
+        local cg = game:GetService("CoreGui")
+        local s = Instance.new("Sound")
+        s.SoundId = "rbxassetid://" .. soundId
+        s.Volume = 0.01
+        s.Parent = cg
+        s:Play()
+        task.wait(0.5)
+        if s.Playing then
+            result.success = true
+            result.detail = "Sound plays from CoreGui (high privilege)"
+        else
+            result.detail = "Created but not playing"
+        end
+        s:Destroy()
+    end)
+    if not success then
+        result.detail = "Error: " .. tostring(err)
+    end
+    return result
+end
+
+-- Method 7: Hidden object deep in hierarchy
+local function testMethod7(soundId)
+    local result = { method = "Deep Hierarchy Injection", success = false, detail = "" }
+    local success, err = pcall(function()
+        -- Find a deep container or create one
+        local container = Instance.new("Folder")
+        container.Name = "__audiotest_" .. math.random(10000, 99999)
+
+        local sound = Instance.new("Sound")
+        sound.SoundId = "rbxassetid://" .. soundId
+        sound.Volume = 0.01
+        sound.Parent = container
+
+        -- Hide it somewhere deep
+        local targets = {workspace, game:GetService("CoreGui")}
+        for _, target in ipairs(targets) do
+            local sub = target:FindFirstChildOfClass("Folder")
+            if sub then
+                container.Parent = sub
+            else
+                container.Parent = target
+            end
+        end
+
+        sound:Play()
+        task.wait(0.5)
+        if sound.Playing then
+            result.success = true
+            result.detail = "Hidden sound injection successful"
+        else
+            result.detail = "Sound not playing"
+        end
+        container:Destroy()
+    end)
+    if not success then
+        result.detail = "Error: " .. tostring(err)
+    end
+    return result
+end
+
+-- Method 8: cloneref bypass (for executors that support it)
+local function testMethod8(soundId)
+    local result = { method = "cloneref Bypass", success = false, detail = "" }
+    local success, err = pcall(function()
+        local ss = cloneref(game:GetService("SoundService"))
+        local s = Instance.new("Sound")
+        s.SoundId = "rbxassetid://" .. soundId
+        s.Volume = 0.01
+        s.Parent = ss
+        s:Play()
+        task.wait(0.5)
+        if s.Playing then
+            result.success = true
+            result.detail = "cloneref bypass successful"
+        else
+            result.detail = "cloneref created but not playing"
+        end
+        s:Destroy()
+    end)
+    if not success then
+        result.detail = "cloneref not supported or error: " .. tostring(err)
+    end
+    return result
+end
+
+-- Method 9: Find and hijack existing game sounds
+local function testMethod9(soundId)
+    local result = { method = "Sound Hijacking", success = false, detail = "" }
+    local success, err = pcall(function()
+        local hijackCount = 0
+        -- Search for existing Sound objects in the game
+        local function searchSounds(instance, depth)
+            if depth > 5 then return end
+            for _, child in pairs(instance:GetChildren()) do
+                if child.ClassName == "Sound" then
+                    -- Try to hijack
+                    local oldId = child.SoundId
+                    child.SoundId = "rbxassetid://" .. soundId
+                    child:Play()
+                    task.wait(0.2)
+                    if child.Playing then
+                        hijackCount = hijackCount + 1
+                    end
+                    child.SoundId = oldId
+                end
+                searchSounds(child, depth + 1)
+            end
+        end
+
+        searchSounds(game, 0)
+
+        if hijackCount > 0 then
+            result.success = true
+            result.detail = "Hijacked " .. hijackCount .. " existing sound(s)"
+        else
+            result.detail = "No hijackable sounds found"
+        end
+    end)
+    if not success then
+        result.detail = "Error: " .. tostring(err)
+    end
+    return result
+end
+
+-- Method 10: FireServer audio exploit test
+local function testMethod10(soundId)
+    local result = { method = "Remote Audio Exploit", success = false, detail = "" }
+    local success, err = pcall(function()
+        local foundRemotes = 0
+        local function searchRemotes(inst, depth)
+            if depth > 4 then return end
+            for _, child in pairs(inst:GetChildren()) do
+                if child.ClassName == "RemoteEvent" or child.ClassName == "RemoteFunction" then
+                    local name = (child.Name or ""):lower()
+                    if name:find("sound") or name:find("audio") or name:find("music") or name:find("play") then
+                        foundRemotes = foundRemotes + 1
+                        result.detail = result.detail .. "Found: " .. child:GetFullName() .. " | "
+                    end
+                end
+                searchRemotes(child, depth + 1)
+            end
+        end
+        searchRemotes(game:GetService("ReplicatedStorage"), 0)
+        searchRemotes(game:GetService("ReplicatedFirst"), 0)
+
+        if foundRemotes > 0 then
+            result.success = true
+            result.detail = "Found " .. foundRemotes .. " audio-related remotes (may be exploitable)"
+        else
+            result.detail = "No audio-related remotes found"
+        end
+    end)
+    if not success then
+        result.detail = "Error: " .. tostring(err)
+    end
+    return result
+end
+
+-- === SCAN ORCHESTRATOR ===
+
+local function runScan(soundId)
+    scanResults = {}
+    totalTests = 0
+    passedTests = 0
+
+    if not soundId or soundId == "" then
+        local soundId = "9120387537" -- Default test sound
+    end
+
+    local cleanId = soundId:match("%d+")
+    if not cleanId then
+        cleanId = "9120387537"
+    end
+
+    print("[SCANNER] Beginning vulnerability scan for Sound ID: " .. cleanId)
+    print("[SCANNER] Testing 10 injection methods...")
+
+    local methods = {
+        testMethod1, testMethod2, testMethod3, testMethod4,
+        testMethod5, testMethod6, testMethod7, testMethod8,
+        testMethod9, testMethod10
+    }
+
+    for i, methodFunc in ipairs(methods) do
+        totalTests = totalTests + 1
+        local result = methodFunc(cleanId)
+        table.insert(scanResults, result)
+        if result.success then
+            passedTests = passedTests + 1
+            print("[PASS] Method " .. i .. " (" .. result.method .. "): " .. result.detail)
+        else
+            print("[FAIL] Method " .. i .. " (" .. result.method .. "): " .. result.detail)
+        end
+        task.wait(0.3)
+    end
+
+    print("\n========================================")
+    print("         SCAN COMPLETE")
+    print("========================================")
+    print("Methods tested: " .. totalTests)
+    print("Passed: " .. passedTests)
+    print("Failed: " .. (totalTests - passedTests))
+
+    if passedTests > 0 then
+        print("\n[SUCCESS] Game is vulnerable to sound injection!")
+        print("[SUCCESS] " .. passedTests .. "/" .. totalTests .. " methods succeeded.")
+
+        local bestMethod = ""
+        local bestDetail = ""
+        for _, r in ipairs(scanResults) do
+            if r.success then
+                if #r.detail > #bestDetail then
+                    bestMethod = r.method
+                    bestDetail = r.detail
+                end
+            end
+        end
+        print("[INFO] Recommended method: " .. bestMethod .. " - " .. bestDetail)
+    else
+        print("\n[UNSUCCESSFUL] Game appears resistant to sound injection.")
+        print("[UNSUCCESSFUL] All " .. totalTests .. " methods failed.")
+        print("[INFO] Try a different executor or sound ID")
+    end
+    print("========================================\n")
+
+    -- Also update UI if it exists
+    if _G.SoundScanUI and _G.SoundScanUI.UpdateResults then
+        _G.SoundScanUI.UpdateResults(scanResults, passedTests, totalTests)
+    end
+
+    return passedTests > 0
+end
+
+-- === BUILD UI ===
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "SoundInjector"
+screenGui.DisplayOrder = 999999
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.Parent = lp:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 500, 0, 450)
+frame.Position = UDim2.new(0.5, -250, 0.5, -225)
+frame.BackgroundColor3 = Color3.fromRGB(15, 15, 25)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.Parent = screenGui
+
+-- Title
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 40)
+title.BackgroundColor3 = Color3.fromRGB(30, 30, 50)
+title.BorderSizePixel = 0
+title.Text = "SOUND INJECTION SCANNER v2.0"
+title.TextColor3 = Color3.fromRGB(255, 80, 80)
+title.Font = Enum.Font.Code
+title.TextSize = 18
+title.Parent = frame
+
+-- Input area
+local inputFrame = Instance.new("Frame")
+inputFrame.Size = UDim2.new(1, -20, 0, 80)
+inputFrame.Position = UDim2.new(0, 10, 0, 50)
+inputFrame.BackgroundTransparency = 1
+inputFrame.Parent = frame
+
+local idLabel = Instance.new("TextLabel")
+idLabel.Size = UDim2.new(0, 100, 0, 30)
+idLabel.Position = UDim2.new(0, 0, 0, 0)
+idLabel.BackgroundTransparency = 1
+idLabel.Text = "Sound ID:"
+idLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+idLabel.Font = Enum.Font.Code
+idLabel.TextSize = 14
+idLabel.TextXAlignment = Enum.TextXAlignment.Left
+idLabel.Parent = inputFrame
+
+local idBox = Instance.new("TextBox")
+idBox.Size = UDim2.new(0, 360, 0, 30)
+idBox.Position = UDim2.new(0, 0, 0, 0)
+idBox.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
+idBox.BorderSizePixel = 0
+idBox.PlaceholderText = "Enter Roblox Sound ID (e.g., 9120387537)"
+idBox.PlaceholderColor3 = Color3.fromRGB(120, 120, 120)
+idBox.Text = ""
+idBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+idBox.Font = Enum.Font.Code
+idBox.TextSize = 14
+idBox.ClearTextOnFocus = false
+idBox.Parent = inputFrame
+
+-- Scan button
+local scanBtn = Instance.new("TextButton")
+scanBtn.Size = UDim2.new(0, 180, 0, 40)
+scanBtn.Position = UDim2.new(0, 150, 0, 40)
+scanBtn.Text = "> SCAN GAME <"
+scanBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+scanBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
+scanBtn.BorderSizePixel = 0
+scanBtn.Font = Enum.Font.Code
+scanBtn.TextSize = 16
+scanBtn.Parent = inputFrame
+
+-- Results scrolling frame
+local resultsFrame = Instance.new("ScrollingFrame")
+resultsFrame.Size = UDim2.new(1, -20, 0, 200)
+resultsFrame.Position = UDim2.new(0, 10, 0, 140)
+resultsFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 35)
+resultsFrame.BorderSizePixel = 0
+resultsFrame.ScrollBarThickness = 6
+resultsFrame.CanvasSize = U
